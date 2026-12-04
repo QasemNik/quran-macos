@@ -20,8 +20,8 @@ Click a link below and the download starts immediately — no GitHub page and no
 
 | 🍎 macOS v1.0.0 (universal · Apple Silicon + Intel) | 🪟 Windows v1.0.4 |
 |:---:|:---:|
-| [📥 Download DMG](https://github.com/mediadesign853-cpu/quran-lite-macos/releases/download/v1.0.0/Quran.Reader.Lite-1.0.0-universal.dmg) | [📥 Download Setup](https://github.com/mediadesign853-cpu/Quran-Lite/releases/download/v1.0.4/Quran-Reader-Lite-Setup-1.0.4.exe) |
-| [📥 Download ZIP](https://github.com/mediadesign853-cpu/quran-lite-macos/releases/download/v1.0.0/Quran.Reader.Lite-1.0.0-universal.zip) | [📥 Download Portable](https://github.com/mediadesign853-cpu/Quran-Lite/releases/download/v1.0.4/Quran-Reader-Lite-Portable-1.0.4.exe) |
+| [📥 Download DMG](https://github.com/QasemNik/quran-macos/releases/download/v1.0.0/Quran.Reader.Lite-1.0.0-universal.dmg) | [📥 Download Setup](https://github.com/mediadesign853-cpu/Quran-Lite/releases/download/v1.0.4/Quran-Reader-Lite-Setup-1.0.4.exe) |
+| [📥 Download ZIP](https://github.com/QasemNik/quran-macos/releases/download/v1.0.0/Quran.Reader.Lite-1.0.0-universal.zip) | [📥 Download Portable](https://github.com/mediadesign853-cpu/Quran-Lite/releases/download/v1.0.4/Quran-Reader-Lite-Portable-1.0.4.exe) |
 
 ---
 
@@ -255,7 +255,7 @@ Quran data files, page images, and the Mushaf box metadata are treated as immuta
 
 ## ✅ Release
 
-Current release: **[v1.0.0](https://github.com/mediadesign853-cpu/quran-lite-macos/releases/tag/v1.0.0)**.
+Current release: **[v1.0.0](https://github.com/QasemNik/quran-macos/releases/tag/v1.0.0)**.
 
 The release page is the place to download the universal DMG/ZIP once the macOS build workflow finishes.
 

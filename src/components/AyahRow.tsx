@@ -1,4 +1,4 @@
-import { memo, useState, useCallback, type MouseEvent as ReactMouseEvent } from 'react';
+import { memo, useState, useCallback, useEffect, type MouseEvent as ReactMouseEvent } from 'react';
 import { Copy, Check, Bookmark, BookmarkCheck, Eye, FileImage } from 'lucide-react';
 import type { SurahEdition, AppSettings } from '@/types/quran';
 import { getAyahText, getHighlightedSegments } from '@/lib/quranData';
@@ -42,7 +42,28 @@ function AyahRow({
   onToggleSelect,
 }: AyahRowProps) {
   const [copied, setCopied] = useState(false);
+  const target = Boolean(isTarget);
+  const [targetHighlight, setTargetHighlight] = useState(target);
+  const [prevIsTarget, setPrevIsTarget] = useState(target);
+  const [prevSearchQuery, setPrevSearchQuery] = useState(searchQuery);
   const ayahNumber = ayahIndex + 1;
+
+  // A new search (or a newly targeted ayah) restarts the brief row highlight.
+  // The searched words stay highlighted in the text.
+  if (target !== prevIsTarget) {
+    setPrevIsTarget(target);
+    setTargetHighlight(target);
+  }
+  if (searchQuery !== prevSearchQuery) {
+    setPrevSearchQuery(searchQuery);
+    if (target) setTargetHighlight(true);
+  }
+
+  useEffect(() => {
+    if (!target || !targetHighlight) return;
+    const timer = window.setTimeout(() => setTargetHighlight(false), 2500);
+    return () => window.clearTimeout(timer);
+  }, [target, targetHighlight, searchQuery]);
   const pageNumber = surahData[0]?.ayahs[ayahIndex]?.page;
   const arabicText = getAyahText(surahData, ayahIndex);
 
@@ -54,12 +75,12 @@ function AyahRow({
       ayahNumber,
       settings.copyAyahBracketStyle
     );
-    copyAyahPayload(payload, settings.copyReferenceStyle, settings.language).then(({ ok }) => {
+    copyAyahPayload(payload, settings.copyReferenceStyle).then(({ ok }) => {
       if (!ok) return;
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     });
-  }, [arabicText, surahName, ayahNumber, settings.copyReferenceStyle, settings.copyAyahBracketStyle, settings.language]);
+  }, [arabicText, surahName, ayahNumber, settings.copyReferenceStyle, settings.copyAyahBracketStyle]);
 
   const handleToggleBookmark = useCallback(() => {
     toggleBookmark({ surahNumber, ayahNumber });
@@ -90,15 +111,13 @@ function AyahRow({
     <div
       role="group"
       tabIndex={isTarget || ayahNumber === 1 ? 0 : -1}
-      aria-roledescription={settings.language === 'fa' ? 'آیه' : 'الآية'}
-      aria-label={settings.language === 'fa'
-        ? `آیه ${ayahNumber}${selected ? '، انتخاب‌شده' : ''}`
-        : `الآية ${ayahNumber}${selected ? '، محددة' : ''}`}
+      aria-roledescription="الآية"
+      aria-label={`الآية ${ayahNumber}${selected ? '، محددة' : ''}`}
       aria-keyshortcuts={`S B${onShowPage && pageNumber ? ' M' : ''} Shift+ArrowUp Shift+ArrowDown Control+Shift+ArrowUp Control+Shift+ArrowDown Control+ArrowLeft Control+ArrowRight Control+Home Control+End`}
       onClick={handleRowClick}
       data-ayah-row={ayahNumber}
       data-selected={selected ? 'true' : 'false'}
-      className={`group cursor-pointer rounded-xl transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-(--accent) focus-visible:outline-offset-2 ${isTarget
+      className={`group cursor-pointer rounded-xl transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-(--accent) focus-visible:outline-offset-2 ${targetHighlight
         ? 'bg-amber-100/60 dark:bg-amber-900/20 ring-2 ring-amber-400/50'
         : selected
           ? 'bg-(--accent)/8 ring-1 ring-(--accent)/20'
@@ -120,7 +139,7 @@ function AyahRow({
             <span
               className="ayah-number mx-1 inline whitespace-nowrap select-none font-quran"
               dir="rtl"
-              aria-label={settings.language === 'fa' ? `آیه ${ayahNumber}` : `الآية ${ayahNumber}`}
+              aria-label={`الآية ${ayahNumber}`}
               style={{ fontSize: `${settings.fontSize}px` }}
             >
               {toArabicIndicDigits(ayahNumber)}
@@ -141,8 +160,8 @@ function AyahRow({
           <button
             onClick={(event) => { event.stopPropagation(); handleCopy(); }}
             className="tooltip rounded-lg p-2 transition-colors duration-200 hover:bg-(--accent)/10 focus-visible:outline-2 focus-visible:outline-(--accent)"
-            aria-label={settings.language === 'fa' ? 'کپی آیه' : 'نسخ الآية'}
-            data-tooltip={settings.language === 'fa' ? 'کپی' : 'نسخ'}
+            aria-label="نسخ الآية"
+            data-tooltip="نسخ"
           >
             {copied ? (
               <Check className="h-4 w-4 text-(--accent)" />
@@ -153,9 +172,9 @@ function AyahRow({
           <button
             onClick={(event) => { event.stopPropagation(); handleToggleBookmark(); }}
             className="tooltip rounded-lg p-2 transition-colors duration-200 hover:bg-(--accent)/10  focus-visible:outline-2 focus-visible:outline-(--accent)"
-            aria-label={settings.language === 'fa' ? 'نشان‌گذاری آیه' : 'وضع علامة على الآية'}
+            aria-label="وضع علامة على الآية"
             aria-pressed={bookmarked}
-            data-tooltip={settings.language === 'fa' ? 'نشان' : 'علامة'}
+            data-tooltip="علامة"
           >
             {bookmarked ? (
               <BookmarkCheck className="h-4 w-4 text-(--accent)" />
@@ -167,8 +186,8 @@ function AyahRow({
             <button
               onClick={(event) => { event.stopPropagation(); onShowPage({ page: pageNumber, surah: surahNumber, ayah: ayahNumber }); }}
               className="tooltip rounded-lg p-2 transition-colors duration-200 hover:bg-(--accent)/10  focus-visible:outline-2 focus-visible:outline-(--accent)"
-              aria-label={settings.language === 'fa' ? `نمایش صفحهٔ ${pageNumber}` : `عرض الصفحة ${pageNumber}`}
-              data-tooltip={settings.language === 'fa' ? `صفحهٔ مصحف (${pageNumber})` : `صفحة المصحف (${pageNumber})`}
+              aria-label={`عرض الصفحة ${pageNumber}`}
+              data-tooltip={`صفحة المصحف (${pageNumber})`}
             >
               <FileImage className="h-4 w-4 text-(--text-secondary)" />
             </button>

@@ -75,15 +75,14 @@ export function useReaderContextMenu({
   const menuItems = useMemo<ContextMenuItem[]>(() => {
     if (!menu || !surahData) return [];
 
-    const isPersian = settings.language === 'fa';
     const items: ContextMenuItem[] = [];
 
     if (menu.selectedText) {
       items.push({
-        label: isPersian ? 'کپی متن انتخاب‌شده' : 'نسخ النص المحدد',
+        label: 'نسخ النص المحدد',
         hint: 'Ctrl+C',
         onSelect: () => menu.selectedPayload
-          ? void copyAyahPayload(menu.selectedPayload, settings.copyReferenceStyle, settings.language)
+          ? void copyAyahPayload(menu.selectedPayload, settings.copyReferenceStyle)
           : void copyToClipboard(menu.selectedText),
       });
     }
@@ -103,11 +102,11 @@ export function useReaderContextMenu({
         : settings.copyNumberStyle;
 
       items.push({
-        label: isPersian ? `کپی آیه ${ayah}` : `نسخ الآية ${ayah}`,
-        onSelect: () => void copyAyahPayload(payload, settings.copyReferenceStyle, settings.language),
+        label: `نسخ الآية ${ayah}`,
+        onSelect: () => void copyAyahPayload(payload, settings.copyReferenceStyle),
       });
       items.push({
-        label: isPersian ? `کپی آیه ${ayah} با شماره` : `نسخ الآية ${ayah} مع الرقم`,
+        label: `نسخ الآية ${ayah} مع الرقم`,
         onSelect: () => void copyAyahPayload(
           createAyahCopyPayload(
             text + numberSuffix(ayah, numberStyle),
@@ -116,13 +115,12 @@ export function useReaderContextMenu({
             settings.copyAyahBracketStyle,
           ),
           settings.copyReferenceStyle,
-          settings.language,
         ),
       });
     }
 
     return items;
-  }, [menu, surahData, surahMeta?.name, settings.language, settings.copyNumberStyle, settings.copyReferenceStyle, settings.copyAyahBracketStyle]);
+  }, [menu, surahData, surahMeta?.name, settings.copyNumberStyle, settings.copyReferenceStyle, settings.copyAyahBracketStyle]);
 
   return { menu, menuItems, closeMenu, handleContextMenu };
 }

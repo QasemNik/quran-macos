@@ -50,13 +50,12 @@ export function getAyahText(surah: SurahEdition[], ayahIndex: number): string {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  language: 'ar',
   fontSize: 28,
-  theme: 'light',
+  theme: 'system',
   copyNumberStyle: 'plain',
   omitLastAyahNumber: true,
-  copyReferenceStyle: 'inline',
-  copyAyahBracketStyle: 'none',
+  copyReferenceStyle: 'indesignFootnote',
+  copyAyahBracketStyle: 'curly',
 };
 
 const STORAGE_KEY = 'quran-reader-settings';
@@ -77,8 +76,10 @@ export function loadSettings(): AppSettings {
 
     const requestedFontSize = Number(parsed.fontSize);
     const settings: AppSettings = {
-      language: parsed.language === 'fa' ? 'fa' : 'ar',
-      theme: parsed.theme === 'dark' ? 'dark' : 'light',
+      // This edition ships with the Arabic interface only.
+      theme: parsed.theme === 'dark' || parsed.theme === 'light' || parsed.theme === 'system'
+        ? parsed.theme
+        : DEFAULT_SETTINGS.theme,
       fontSize: Number.isFinite(requestedFontSize)
         ? Math.min(56, Math.max(16, Math.round(requestedFontSize / 2) * 2))
         : DEFAULT_SETTINGS.fontSize,
@@ -130,9 +131,9 @@ const LETTER_MAP: Record<string, string> = {
   '\u0625': '\u0627', // إ
   '\u0671': '\u0627', // ٱ
   '\u0649': '\u064A', // ى
-  '\u06CC': '\u064A', // ی
+  '\u06CC': '\u064A', // Persian yeh
   '\u0626': '\u064A', // ئ
-  '\u06A9': '\u0643', // ک
+  '\u06A9': '\u0643', // Persian kaf
   '\u0624': '\u0648', // ؤ
   '\u0629': '\u0647', // ة
 };

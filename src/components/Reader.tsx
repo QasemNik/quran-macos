@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 
-import type { SurahMeta, SurahEdition, AppSettings } from '@/types/quran';
+import type { SurahMeta, SurahEdition, AppSettings, Theme } from '@/types/quran';
 import AyahList from '@/components/reader/AyahList';
 import { useReaderContextMenu } from '@/components/reader/hooks/useReaderContextMenu';
 import ReaderHeader from '@/components/reader/ReaderHeader';
@@ -36,7 +36,7 @@ interface ReaderProps {
   onToggleSidebar: () => void;
   onOpenBookmarks: () => void;
   onShowPage: (target: PageTarget) => void;
-  onToggleTheme: () => void;
+  onThemeChange: (theme: Theme) => void;
   onNavigateSurah: (
     surahNumber: number,
     ayahNumber?: number,
@@ -46,6 +46,10 @@ interface ReaderProps {
   hasPrev: boolean;
   hasNext: boolean;
   hasOpenOverlay: boolean;
+  downloadProgress?: number | null;
+  bookmarksOpen: boolean;
+  settingsOpen: boolean;
+  onSearchActivate: () => void;
 }
 
 export default function Reader({
@@ -64,11 +68,15 @@ export default function Reader({
   onToggleSidebar,
   onOpenBookmarks,
   onShowPage,
-  onToggleTheme,
+  onThemeChange,
   onNavigateSurah,
   hasPrev,
   hasNext,
   hasOpenOverlay,
+  downloadProgress = null,
+  bookmarksOpen,
+  settingsOpen,
+  onSearchActivate,
 }: ReaderProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const scrollFrameRef = useRef<number | null>(null);
@@ -136,8 +144,10 @@ export default function Reader({
     const numberStyle = settings.copyNumberStyle;
     const text = numbers.map((number, index) => {
       const ayahText = getAyahText(surahData, number - 1);
+      // A single selected ayah always keeps its number. "Remove the last ayah
+      // number" only applies to a multi-ayah range, where it is redundant.
       const appendNumber = numberStyle !== 'none' &&
-        !(settings.omitLastAyahNumber && index === lastIndex);
+        !(settings.omitLastAyahNumber && numbers.length > 1 && index === lastIndex);
       return ayahText + (appendNumber ? numberSuffix(number, numberStyle) : '');
     }).join(' ');
 
@@ -169,13 +179,12 @@ export default function Reader({
     const result = await copyAyahPayload(
       clickedAyahCopy.payload,
       settings.copyReferenceStyle,
-      settings.language,
     );
     if (result.ok) {
       setSelectedAyahs(new Set());
       keyboardSelectionAnchorRef.current = null;
     }
-  }, [clickedAyahCopy, settings.copyReferenceStyle, settings.language]);
+  }, [clickedAyahCopy, settings.copyReferenceStyle]);
 
   // Handle Ctrl+C / Cmd+C explicitly so whole-ayah click selection works even
   // when the browser has no native text selection.
@@ -243,7 +252,6 @@ export default function Reader({
     const result = await copyAyahPayload(
       activeCopy.payload,
       settings.copyReferenceStyle,
-      settings.language
     );
     if (result.ok) {
       if (selectionCopy) {
@@ -254,7 +262,7 @@ export default function Reader({
         keyboardSelectionAnchorRef.current = null;
       }
     }
-  }, [activeCopy, selectionCopy, clickedAyahCopy, settings.copyReferenceStyle, settings.language]);
+  }, [activeCopy, selectionCopy, clickedAyahCopy, settings.copyReferenceStyle]);
 
   // Copy selected Arabic text
   useEffect(() => {
@@ -287,7 +295,7 @@ export default function Reader({
 
       e.clipboardData?.setData('text/plain', formatCopyFallback(payload, settings.copyReferenceStyle));
       e.preventDefault();
-      void copyAyahPayload(payload, settings.copyReferenceStyle, settings.language).then(({ ok }) => {
+      void copyAyahPayload(payload, settings.copyReferenceStyle).then(({ ok }) => {
         if (ok && !hasNativeTextSelection && clickedAyahCopy) {
           setSelectedAyahs(new Set());
           keyboardSelectionAnchorRef.current = null;
@@ -300,7 +308,7 @@ export default function Reader({
     return () => {
       document.removeEventListener('copy', onCopy);
     };
-  }, [clickedAyahCopy, readerShortcutsBlocked, settings.copyNumberStyle, settings.omitLastAyahNumber, settings.copyReferenceStyle, settings.copyAyahBracketStyle, settings.language, surahMeta?.name]);
+  }, [clickedAyahCopy, readerShortcutsBlocked, settings.copyNumberStyle, settings.omitLastAyahNumber, settings.copyReferenceStyle, settings.copyAyahBracketStyle, surahMeta?.name]);
 
   // Keyboard navigation is scoped to the reader and never hijacks typing,
   // native text selection, or controls elsewhere in the application.
@@ -346,6 +354,46 @@ export default function Reader({
         row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         return true;
       };
+
+      // With no ayah row focused, a plain Up/Down starts navigation at the first ayah.
+      // This leaves focused controls and every modified arrow shortcut unchanged.
+      const plainVerticalArrow =
+        !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey &&
+        (event.key === 'ArrowUp' || event.key === 'ArrowDown');
+      const focusedAyahRow =
+        activeElement instanceof HTMLElement &&
+        Boolean(readerRoot?.contains(activeElement)) &&
+        activeElement.matches('[data-ayah-row]');
+      // Plain Up/Down only jumps to the first ayah when nothing is focused,
+      // there is no active search and no ayah is selected. This gives the
+      // user a keyboard way to start ayah navigation from scratch.
+      if (
+        plainVerticalArrow && !focusedAyahRow &&
+        (activeElement === document.body || activeElement === document.documentElement) &&
+        !searchQuery?.trim() && selectedAyahs.size === 0
+      ) {
+        event.preventDefault();
+        setSelectionCopy(null);
+        keyboardSelectionAnchorRef.current = 1;
+        setSelectedAyahs(new Set([1]));
+        focusAyah(1);
+        return;
+      }
+
+      // During an active search, when no ayah row is focused, focus the
+      // currently displayed searched ayah so subsequent arrow keys can
+      // navigate from it instead of doing nothing.
+      if (
+        plainVerticalArrow && !focusedAyahRow &&
+        searchQuery?.trim() && targetAyah &&
+        (activeElement === document.body || activeElement === document.documentElement)
+      ) {
+        event.preventDefault();
+        setSelectionCopy(null);
+        keyboardSelectionAnchorRef.current = targetAyah;
+        focusAyah(targetAyah);
+        return;
+      }
 
       const isCommandKey = event.ctrlKey || event.metaKey;
 
@@ -420,42 +468,42 @@ export default function Reader({
       event.preventDefault();
       const direction = event.key === 'ArrowUp' ? -1 : 1;
       const anchor = keyboardSelectionAnchorRef.current ?? currentAyah;
-      let targetAyah: number;
+      let nextAyah: number;
 
       if (event.shiftKey) {
         // Shift+Arrow adds a contiguous ayah range. Ctrl/Cmd+Shift+Arrow
         // extends that range to the beginning/end of the current surah.
-        targetAyah = isCommandKey
+        nextAyah = isCommandKey
           ? direction < 0 ? 1 : totalAyahs
           : Math.min(totalAyahs, Math.max(1, currentAyah + direction));
 
-        const first = Math.min(anchor, targetAyah);
-        const last = Math.max(anchor, targetAyah);
+        const first = Math.min(anchor, nextAyah);
+        const last = Math.max(anchor, nextAyah);
         const nextSelection = new Set<number>();
         for (let number = first; number <= last; number += 1) nextSelection.add(number);
 
         keyboardSelectionAnchorRef.current = anchor;
         setSelectionCopy(null);
         setSelectedAyahs(nextSelection);
-        focusAyah(targetAyah);
+        focusAyah(nextAyah);
         return;
       }
 
       // Plain arrows move focus and clear the previous whole-ayah selection.
-      targetAyah = Math.min(totalAyahs, Math.max(1, currentAyah + direction));
-      if (targetAyah === currentAyah) return;
+      nextAyah = Math.min(totalAyahs, Math.max(1, currentAyah + direction));
+      if (nextAyah === currentAyah) return;
 
       setSelectedAyahs(new Set());
       setSelectionCopy(null);
-      keyboardSelectionAnchorRef.current = targetAyah;
-      focusAyah(targetAyah);
+      keyboardSelectionAnchorRef.current = nextAyah;
+      focusAyah(nextAyah);
     };
 
     document.addEventListener('keydown', handleAyahKeyboard);
     return () => document.removeEventListener('keydown', handleAyahKeyboard);
   }, [
     loading, readerShortcutsBlocked, surahData, ayahRefs,
-    selectedAyahs, surahMeta, pagesOn, onShowPage,
+    selectedAyahs, surahMeta, pagesOn, onShowPage, searchQuery, targetAyah,
     handleToggleAyahSelection, clearReaderSelection, hasPrev, hasNext, onPrev, onNext,
   ]);
 
@@ -589,7 +637,7 @@ export default function Reader({
 
   // Keep the three early states separate from the reader layout.
   if (error && !surahData) {
-    return <ReaderErrorState error={error} language={settings.language} onRetry={onRetry} />;
+    return <ReaderErrorState error={error} onRetry={onRetry} />;
   }
   if (loading && !surahData) return <ReaderLoadingState />;
   if (!surahMeta || !surahData || !surahData[0]) {
@@ -608,7 +656,7 @@ export default function Reader({
   }
 
   return (
-    <div className="relative flex-1 flex flex-col min-w-0 min-h-0 h-full mt-4">
+    <div className="relative flex-1 flex flex-col min-w-0 min-h-0 h-full">
 
       <ReaderHeader
         surahMeta={surahMeta}
@@ -619,10 +667,13 @@ export default function Reader({
         onToggleSidebar={onToggleSidebar}
         onShowPage={onShowPage}
         onOpenBookmarks={onOpenBookmarks}
-        onToggleTheme={onToggleTheme}
+        onThemeChange={onThemeChange}
         onOpenSettings={onOpenSettings}
         onOpenKeyboardHelp={() => setKeyboardHelpOpen(true)}
         onNavigateSurah={onNavigateSurah}
+        bookmarksOpen={bookmarksOpen}
+        settingsOpen={settingsOpen}
+        onSearchActivate={onSearchActivate}
       />
 
       {loading && surahData && (
@@ -639,13 +690,9 @@ export default function Reader({
       )}
       {error && surahData && (
         <div className="flex items-center justify-center gap-3 px-4 py-2 text-xs text-red-600" role="alert">
-          <span>
-            {settings.language === 'fa'
-              ? 'بارگذاری سوره ناموفق'
-              : 'تعذّر تحميل السور'}
-          </span>
+          <span>تعذّر تحميل السور</span>
           <button type="button" onClick={onRetry} className="cursor-pointer underline underline-offset-2">
-            {settings.language === 'fa' ? 'تلاش دوباره' : 'إعادة المحاولة'}
+            إعادة المحاولة
           </button>
         </div>
       )}
@@ -685,21 +732,13 @@ export default function Reader({
             className="cursor-pointer inline-flex items-center mb-7 gap-2 rounded-full bg-(--accent) px-4  py-2.5 text-sm font-medium text-white shadow-lg transition-smooth hover:brightness-110  focus-visible:outline-offset-2 focus-visible:outline-(--accent)"
           >
             <Copy className="h-4 w-4" />
-            {settings.language === 'fa'
-              ? selectionCopy
-                ? activeCopy.count === 1
-                  ? 'کپی متن انتخاب‌شده'
-                  : `کپی متن انتخاب‌شده (${activeCopy.count} آیه)`
-                : activeCopy.count === 1
-                  ? 'کپی آیه انتخاب‌شده'
-                  : `کپی آیات انتخاب‌شده (${activeCopy.count})`
-              : selectionCopy
-                ? activeCopy.count === 1
-                  ? 'نسخ النص المحدد'
-                  : `نسخ النص المحدد (${activeCopy.count} آيات)`
-                : activeCopy.count === 1
-                  ? 'نسخ الآية المحددة'
-                  : `نسخ الآيات المحددة (${activeCopy.count})`}
+            {selectionCopy
+              ? activeCopy.count === 1
+                ? 'نسخ النص المحدد'
+                : `نسخ النص المحدد (${activeCopy.count} آيات)`
+              : activeCopy.count === 1
+                ? 'نسخ الآية المحددة'
+                : `نسخ الآيات المحددة (${activeCopy.count})`}
           </button>
         </div>
       )}
@@ -720,11 +759,11 @@ export default function Reader({
       )}
 
       <ReaderFooter
-        language={settings.language}
         hasPrev={hasPrev}
         hasNext={hasNext}
         onPrev={onPrev}
         onNext={onNext}
+        downloadProgress={downloadProgress}
       />
 
       {/* ==================== CONTEXT MENU ==================== */}

@@ -6,7 +6,7 @@
   "description": "Quran Lite",
   "repository": {
     "type": "git",
-    "url": "https://github.com/mediadesign853-cpu/quran-lite-macos.git"
+    "url": "https://github.com/QasemNik/quran-macos.git"
   },
   "main": "electron/main.cjs",
   "author": "Quran Reader",

@@ -7,7 +7,7 @@ import BookmarksPanel from '@/components/BookmarksPanel';
 import PageViewer from '@/components/PageViewer';
 import UpdatePage from '@/components/UpdatePage';
 import type { PageTarget } from '@/lib/pageImages';
-import type { SurahMeta, SurahEdition, AppSettings } from '@/types/quran';
+import type { SurahMeta, SurahEdition, AppSettings, Theme } from '@/types/quran';
 import {
   fetchSurahList,
   fetchSurah,
@@ -17,8 +17,15 @@ import {
 import { recordAyahSearch, purgeLegacyStorage } from '@/lib/viewStats';
 import { addHistory } from '@/lib/history';
 import { getLastReadPosition, saveLastReadPosition } from '@/lib/lastRead';
+import { resolveTheme } from '@/lib/theme';
 import { useCopyStatus } from '@/app/hooks/useCopyStatus';
 import { useServiceWorkerUpdate } from '@/app/hooks/useServiceWorkerUpdate';
+import { useDesktopUpdate } from '@/app/hooks/useDesktopUpdate';
+
+/** Ask the header search box to close itself (it listens for this event). */
+function closeSearchBox() {
+  window.dispatchEvent(new Event('quran:close-search'));
+}
 
 export default function App() {
   const [surahs, setSurahs] = useState<SurahMeta[]>([]);
@@ -42,15 +49,26 @@ export default function App() {
   const { updateAvailable, applyUpdate } = useServiceWorkerUpdate();
   const pendingTargetRef = useRef<number | null>(null);
   const [dismissedUpdate, setDismissedUpdate] = useState(false);
+  const desktopUpdate = useDesktopUpdate();
+  const showDesktopPrompt = desktopUpdate.version !== null;
+  const showDesktopError = desktopUpdate.error !== null;
+  const showWebUpdate = updateAvailable && !dismissedUpdate && !showDesktopPrompt && !showDesktopError;
   useEffect(() => {
     purgeLegacyStorage();
   }, []);
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', settings.theme);
-    document.documentElement.lang = settings.language;
+    const applyTheme = () => {
+      document.documentElement.setAttribute('data-theme', resolveTheme(settings.theme));
+    };
+    applyTheme();
+    document.documentElement.lang = 'ar';
     document.documentElement.dir = 'rtl';
-  }, [settings.theme, settings.language]);
+    if (settings.theme !== 'system') return;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    media.addEventListener('change', applyTheme);
+    return () => media.removeEventListener('change', applyTheme);
+  }, [settings.theme]);
 
   // Load the surah catalogue independently so a failure can be retried without a page refresh.
   useEffect(() => {
@@ -161,10 +179,42 @@ export default function App() {
     setSurahRetry((value) => value + 1);
   }, []);
 
-  const handleToggleSidebar = useCallback(() => setSidebarOpen((open) => !open), []);
+  const handleToggleSidebar = useCallback(() => {
+    closeSearchBox();
+    setSidebarOpen((open) => {
+      if (open) {
+        setSettingsOpen(false);
+        setBookmarksOpen(false);
+        setSearchQuery('');
+        return false;
+      }
+      setSettingsOpen(false);
+      setBookmarksOpen(false);
+      setSearchQuery('');
+      return true;
+    });
+  }, []);
   const handleOpenBookmarks = useCallback(() => {
+    closeSearchBox();
     setSidebarOpen(false);
-    setBookmarksOpen(true);
+    setSettingsOpen(false);
+    setSearchQuery('');
+    setBookmarksOpen((open) => !open);
+  }, []);
+
+  const handleToggleSettings = useCallback(() => {
+    closeSearchBox();
+    setSidebarOpen(false);
+    setBookmarksOpen(false);
+    setSearchQuery('');
+    setSettingsOpen((open) => !open);
+  }, []);
+
+  // Focusing the search box closes every open panel.
+  const handleSearchActivate = useCallback(() => {
+    setSidebarOpen(false);
+    setBookmarksOpen(false);
+    setSettingsOpen(false);
   }, []);
 
   useEffect(() => {
@@ -184,12 +234,20 @@ export default function App() {
     saveSettings(next);
   }, []);
 
-  const handleToggleTheme = useCallback(() => {
-    const theme: 'light' | 'dark' = settings.theme === 'light' ? 'dark' : 'light';
+  const applyTheme = useCallback((theme: Theme) => {
     const next = { ...settings, theme };
     setSettings(next);
     saveSettings(next);
   }, [settings]);
+
+  const handleThemeChange = useCallback((theme: Theme) => {
+    applyTheme(theme);
+  }, [applyTheme]);
+
+  const handleToggleTheme = useCallback(() => {
+    const theme: 'light' | 'dark' = resolveTheme(settings.theme) === 'light' ? 'dark' : 'light';
+    applyTheme(theme);
+  }, [applyTheme, settings.theme]);
 
   // Global application shortcuts. They stay inactive while typing in an editable
   // control or while the Mushaf image / update overlay is open.
@@ -228,6 +286,7 @@ export default function App() {
       // Alt+S: open/close the surah list.
       if (plainAlt && event.code === 'KeyS') {
         event.preventDefault();
+        closeSearchBox();
         setBookmarksOpen(false);
         setSettingsOpen(false);
         setSidebarOpen((open) => !open);
@@ -237,6 +296,7 @@ export default function App() {
       // Alt+B: open/close saved bookmarks.
       if (plainAlt && event.code === 'KeyB') {
         event.preventDefault();
+        closeSearchBox();
         setSidebarOpen(false);
         setSettingsOpen(false);
         setBookmarksOpen((open) => !open);
@@ -246,6 +306,7 @@ export default function App() {
       // Ctrl/Cmd+Comma: open/close settings.
       if (command && !event.altKey && !event.shiftKey && event.code === 'Comma') {
         event.preventDefault();
+        closeSearchBox();
         setSidebarOpen(false);
         setBookmarksOpen(false);
         setSettingsOpen((open) => !open);
@@ -331,7 +392,7 @@ export default function App() {
         <div className="max-w-md text-center space-y-3">
           <BookOpen className="w-10 h-10 text-(--accent) mx-auto" />
           <p className="text-(--text-primary)">
-            {settings.language === 'fa' ? 'فهرست سوره‌ها بارگذاری نشد.' : 'تعذّر تحميل قائمة السور.'}
+            تعذّر تحميل قائمة السور.
           </p>
           <button onClick={() => {
             setListLoading(true);
@@ -339,7 +400,7 @@ export default function App() {
             setListRetry((value) => value + 1);
           }} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-(--accent) text-white">
             <RefreshCw className="w-4 h-4" />
-            {settings.language === 'fa' ? 'تلاش دوباره' : 'إعادة المحاولة'}
+            إعادة المحاولة
           </button>
         </div>
       </div>
@@ -352,7 +413,6 @@ export default function App() {
         surahs={surahs}
         currentSurah={currentSurah}
         onSelectSurah={handleSelectSurah}
-        language={settings.language}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
       />
@@ -371,29 +431,31 @@ export default function App() {
         searchQuery={searchQuery}
         onPrev={handlePrev}
         onNext={handleNext}
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSettings={handleToggleSettings}
+        bookmarksOpen={bookmarksOpen}
+        settingsOpen={settingsOpen}
+        onSearchActivate={handleSearchActivate}
         onToggleSidebar={handleToggleSidebar}
         onOpenBookmarks={handleOpenBookmarks}
         onShowPage={setViewPage}
-        onToggleTheme={handleToggleTheme}
+        onThemeChange={handleThemeChange}
         onNavigateSurah={handleNavigateSurah}
         hasPrev={displayedSurahNumber !== null && displayedSurahNumber > 1}
         hasNext={displayedSurahNumber !== null && displayedSurahNumber < 114}
-        hasOpenOverlay={sidebarOpen || settingsOpen || bookmarksOpen || viewPage !== null || (updateAvailable && !dismissedUpdate)}
+        hasOpenOverlay={sidebarOpen || settingsOpen || bookmarksOpen || viewPage !== null || showWebUpdate || showDesktopPrompt || showDesktopError}
+        downloadProgress={desktopUpdate.progress}
       />
 
       <SettingsPanel settings={settings} onChange={handleSettingsChange} isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <PageViewer
         target={viewPage}
         surahs={surahs}
-        language={settings.language}
         onClose={() => setViewPage(null)}
         onChangePage={(page) => setViewPage((value) => (value ? { ...value, page } : value))}
       />
       <BookmarksPanel
         isOpen={bookmarksOpen}
         onClose={() => setBookmarksOpen(false)}
-        language={settings.language}
         onNavigate={handleNavigateSurah}
       />
 
@@ -409,7 +471,25 @@ export default function App() {
         </div>
       )}
 
-      {updateAvailable && !dismissedUpdate && (
+      {showDesktopPrompt && (
+        <UpdatePage
+          version={desktopUpdate.version ?? ''}
+          onUpdate={desktopUpdate.accept}
+          onDismiss={desktopUpdate.dismiss}
+        />
+      )}
+
+      {showDesktopError && (
+        <UpdatePage
+          version=""
+          error={desktopUpdate.error}
+          onUpdate={() => {}}
+          onDismiss={desktopUpdate.clearError}
+          onCloseError={desktopUpdate.clearError}
+        />
+      )}
+
+      {showWebUpdate && (
         <UpdatePage
           version=""
           onUpdate={() => {

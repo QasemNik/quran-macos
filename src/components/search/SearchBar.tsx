@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useMemo, useDeferredValue, type ReactNode, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Search, X, Loader2, BookOpen, FileText, History, Trash2, AlertTriangle, Lightbulb } from 'lucide-react';
-import type { SurahMeta, Language } from '@/types/quran';
+import type { SurahMeta } from '@/types/quran';
 import {
   searchSurahNames,
   searchAyahs,
@@ -18,33 +18,28 @@ interface SearchBarProps {
   surahs: SurahMeta[];
   /** the surah that is open: a bare number such as "205" means this surah's ayah 205 */
   currentSurah: number;
-  language: Language;
   /** `record` = false when an ayah is reopened from the history (it is not a new search) */
   onNavigateSurah: (surahNumber: number, ayahNumber?: number, query?: string, record?: boolean) => void;
+  /** Called when the search box becomes active so other panels can close. */
+  onActivate?: () => void;
 }
 
 /** With more results than this the query is probably what the user meant: no "did you mean" */
 const MAX_RESULTS_FOR_SUGGESTION = 3;
 
 /** Message for a reference that does not exist (e.g. "340"). */
-function warningText(w: ReferenceWarning, surahs: SurahMeta[], fa: boolean): string {
+function warningText(w: ReferenceWarning, surahs: SurahMeta[]): string {
   if (w.kind === 'surah') {
-    return fa
-      ? `سوره‌ای با شمارهٔ ${w.value} وجود ندارد؛ شمارهٔ سوره‌ها از ۱ تا ${surahs.length} است.`
-      : `لا توجد سورة برقم ${w.value}؛ أرقام السور من ١ إلى ${surahs.length}.`;
+    return `لا توجد سورة برقم ${w.value}؛ أرقام السور من ١ إلى ${surahs.length}.`;
   }
   const name = surahs[w.surah - 1]?.name ?? '';
   if (w.kind === 'ayah') {
-    return fa
-      ? `${name} فقط ${w.max} آیه دارد؛ آیهٔ ${w.value} وجود ندارد.`
-      : `${name} فيها ${w.max} آية فقط؛ لا توجد الآية ${w.value}.`;
+    return `${name} فيها ${w.max} آية فقط؛ لا توجد الآية ${w.value}.`;
   }
-  return fa
-    ? `«${w.value}» نامعتبر است: ${name} ${w.max} آیه دارد و شمارهٔ سوره‌ها از ۱ تا ${surahs.length} است.`
-    : `«${w.value}» غير صالح: ${name} فيها ${w.max} آية وأرقام السور من ١ إلى ${surahs.length}.`;
+  return `«${w.value}» غير صالح: ${name} فيها ${w.max} آية وأرقام السور من ١ إلى ${surahs.length}.`;
 }
 
-export default function SearchBar({ surahs, currentSurah, language, onNavigateSurah }: SearchBarProps) {
+export default function SearchBar({ surahs, currentSurah, onNavigateSurah, onActivate }: SearchBarProps) {
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState<SearchIndex | null>(null);
   const [indexError, setIndexError] = useState(false);
@@ -97,6 +92,19 @@ export default function SearchBar({ surahs, currentSurah, language, onNavigateSu
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  // Opening a panel closes and clears the search box. The app dispatches this
+  // event from its own click handlers, so no state is changed by a React effect.
+  useEffect(() => {
+    const closeSearch = () => {
+      setQuery('');
+      setShowResults(false);
+      setActiveHistoryIndex(-1);
+      if (document.activeElement === inputRef.current) inputRef.current?.blur();
+    };
+    window.addEventListener('quran:close-search', closeSearch);
+    return () => window.removeEventListener('quran:close-search', closeSearch);
+  }, []);
+
   // Typing stays responsive: normal search results use a deferred copy of the text.
   // Expensive typo correction is handled separately below with a short debounce.
   const { results, capped, warning, shouldSuggest } = useMemo(() => {
@@ -108,7 +116,7 @@ export default function SearchBar({ surahs, currentSurah, language, onNavigateSu
     };
     if (!deferredQuery.trim()) return none;
 
-    // "2:250", "205", "بقره 255": go straight to the surah / ayah (or say that it does not exist)
+    // "2:250", "205", "البقرة 255": go straight to the surah / ayah (or say that it does not exist)
     const reference = parseReference(deferredQuery, surahs, currentSurah);
     if (reference) {
       const hits: SearchResult[] = [];
@@ -306,8 +314,7 @@ export default function SearchBar({ surahs, currentSurah, language, onNavigateSu
     }
   };
 
-  const t = language === 'fa';
-  const placeholder = t ? 'جستجو ...' : 'ابحث ...';
+  const placeholder = 'ابحث ...';
 
   function renderHighlighted(text: string) {
     const segments = getHighlightedSegments(text, deferredQuery);
@@ -319,9 +326,11 @@ export default function SearchBar({ surahs, currentSurah, language, onNavigateSu
   }
 
   return (
-    <div ref={containerRef} className="relative w-full max-w-xl mx-auto">
-      <div className="relative w-full min-w-0 mx-auto">
-        <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-(--text-secondary) pointer-events-none" />
+    <div ref={containerRef} onPointerDown={() => onActivate?.()} className="relative w-full max-w-xl mx-auto">
+      <div className="flex w-full min-w-0 items-stretch overflow-hidden rounded-lg border border-(--border) bg-(--bg-card) transition-smooth focus-within:border-(--accent)">
+        <span aria-hidden="true" className="flex w-9 shrink-0 items-center justify-center border-e border-(--border) text-(--text-secondary)">
+          <Search className="h-4 w-4" />
+        </span>
         <input
           ref={inputRef}
           type="text"
@@ -329,22 +338,31 @@ export default function SearchBar({ surahs, currentSurah, language, onNavigateSu
           value={query}
           onChange={(e) => handleChange(e.target.value)}
           onKeyDown={handleInputKeyDown}
-          onFocus={() => { if (query.trim() || history.length > 0) setShowResults(true); }}
+          onFocus={() => {
+            onActivate?.();
+            if (query.trim() || history.length > 0) setShowResults(true);
+          }}
           placeholder={placeholder}
           aria-label={placeholder}
           autoComplete="off"
-          className="w-full pr-9 pl-9 py-2 text-sm bg-(--bg-card) border border-(--border) rounded-lg focus:outline-hidden focus:border-(--accent) transition-smooth"
+          className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-ellipsis bg-transparent px-3 py-2 text-sm focus:outline-hidden"
         />
         {query && !loadingIndex && (
-          <button
-            onClick={handleClear}
-            className="absolute left-3 top-1/2 -translate-y-1/2 p-0.5 rounded hover:bg-(--border-light) transition-smooth"
-          >
-            <X className="w-4 h-4 text-(--text-secondary)" />
-          </button>
+          <span className="flex shrink-0 items-center border-s border-(--border)">
+            <button
+              type="button"
+              onClick={handleClear}
+              aria-label="مسح البحث"
+              className="flex h-full w-9 items-center justify-center transition-smooth hover:bg-(--border-light)"
+            >
+              <X className="h-4 w-4 text-(--text-secondary)" />
+            </button>
+          </span>
         )}
         {loadingIndex && (
-          <Loader2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-(--accent) animate-spin" />
+          <span className="flex w-9 shrink-0 items-center justify-center border-s border-(--border)">
+            <Loader2 className="h-4 w-4 text-(--accent) animate-spin" />
+          </span>
         )}
       </div>
 
@@ -354,14 +372,14 @@ export default function SearchBar({ surahs, currentSurah, language, onNavigateSu
           <div className="flex items-center justify-between px-4 py-2 border-b border-(--border-light)">
             <span className="flex items-center gap-1.5 text-xs font-medium text-(--text-secondary)">
               <History className="w-3.5 h-3.5" />
-              {t ? 'تاریخچهٔ جستجو' : 'سجل البحث'}
+              {'سجل البحث'}
             </span>
             <button
               onClick={() => { clearHistory(); setActiveHistoryIndex(-1); }}
               className="flex items-center gap-1 text-xs text-(--text-secondary) hover:text-red-600 transition-smooth"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              {t ? 'حذف همه' : 'حذف الكل'}
+              {'حذف الكل'}
             </button>
           </div>
           <div ref={historyListRef} className="overflow-y-auto flex-1">
@@ -387,7 +405,7 @@ export default function SearchBar({ surahs, currentSurah, language, onNavigateSu
                   </button>
                   <button
                     onClick={() => removeHistory(entry.surah, entry.ayah)}
-                    aria-label={t ? 'حذف از تاریخچه' : 'حذف من السجل'}
+                    aria-label="حذف من السجل"
                     className="px-3 text-(--text-secondary) hover:text-red-600 transition-smooth focus-visible:outline-2 focus-visible:outline-(--accent)"
                   >
                     <X className="w-4 h-4" />
@@ -403,9 +421,9 @@ export default function SearchBar({ surahs, currentSurah, language, onNavigateSu
         <div className="absolute top-full mt-2 w-full bg-(--bg-card) border border-(--border) rounded-xl shadow-2xl z-50 max-h-[60vh] flex flex-col animate-scale-in overflow-hidden">
           {indexError && (
             <div className="flex items-center justify-between gap-3 border-b border-(--border-light) px-4 py-3 text-sm text-red-700" role="alert">
-              <span>{t ? 'فهرست جستجوی آیات بارگذاری نشد' : 'تعذّر تحميل فهرس البحث عن الآيات'}</span>
+              <span>{'تعذّر تحميل فهرس البحث عن الآيات'}</span>
               <button onClick={retryIndex} className="shrink-0 underline">
-                {t ? 'تلاش دوباره' : 'إعادة المحاولة'}
+                {'إعادة المحاولة'}
               </button>
             </div>
           )}
@@ -414,7 +432,7 @@ export default function SearchBar({ surahs, currentSurah, language, onNavigateSu
           {warning && (
             <div className="flex items-start gap-2 px-4 py-3 bg-amber-50 text-amber-800 text-sm border-b border-amber-200">
               <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
-              <span>{warningText(warning, surahs, t)}</span>
+              <span>{warningText(warning, surahs)}</span>
             </div>
           )}
 
@@ -426,9 +444,9 @@ export default function SearchBar({ surahs, currentSurah, language, onNavigateSu
             >
               <Lightbulb className="w-4 h-4 text-(--accent)  shrink-0" />
               <span className='font-arabic font-bold'>
-                {t ? 'آیا منظور شما' : 'هل تقصد: '}
+                {'هل تقصد: '}
                 <span className="font-quran font-black text-base text-(--accent)">«{suggestion}»</span>
-                {t ? ' بود؟' : '؟'}
+                {'؟'}
               </span>
             </button>
           )}
@@ -436,13 +454,13 @@ export default function SearchBar({ surahs, currentSurah, language, onNavigateSu
           {/* Tabs */}
           <div className="flex items-center justify-center gap-6 border-b border-(--border-light) px-2 pt-2">
             <TabButton active={activeTab === 'all'} onClick={() => handleTabChange('all')}>
-              {t ? 'همه' : 'الكل'} ({results.length}{capped ? '+' : ''})
+              {'الكل'} ({results.length}{capped ? '+' : ''})
             </TabButton>
             <TabButton active={activeTab === 'surahs'} onClick={() => handleTabChange('surahs')}>
-              {t ? 'سوره‌ها' : 'السور'} ({surahResults.length})
+              {'السور'} ({surahResults.length})
             </TabButton>
             <TabButton active={activeTab === 'ayahs'} onClick={() => handleTabChange('ayahs')}>
-              {t ? 'آیات' : 'الآيات'} ({ayahResults.length}{capped ? '+' : ''})
+              {'الآيات'} ({ayahResults.length}{capped ? '+' : ''})
             </TabButton>
           </div>
 
@@ -451,7 +469,7 @@ export default function SearchBar({ surahs, currentSurah, language, onNavigateSu
             {filteredResults.length === 0 && !loadingIndex && !warning && !suggestion && (
             <div className="text-center py-8 px-4">
               <p className="text-sm text-(--text-secondary)">
-                {t ? 'نتیجه‌ای یافت نشد' : 'لا توجد نتائج'}
+                {'لا توجد نتائج'}
               </p>
             </div>
             )}
@@ -489,7 +507,7 @@ export default function SearchBar({ surahs, currentSurah, language, onNavigateSu
                       <span className="text-xs text-(--text-secondary) shrink-0 ml-2">{result.surahNumber}</span>
                     </div>
                     <div className="text-xs text-(--text-secondary) truncate">
-                      {t ? 'سوره' : 'سورة'} · {renderHighlighted(result.englishName)}
+                      {'سورة'} · {renderHighlighted(result.englishName)}
                     </div>
                   </div>
                 </button>

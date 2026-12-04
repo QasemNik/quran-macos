@@ -40,7 +40,7 @@ export function cleanSurahName(name: string): string {
     .replace(/\s+/gu, ' ')
     .trim()
     .replace(/^سورة\s*/u, '')
-    .replace(/^سوره\s*/u, '');
+    .replace(/^سور[\u0647\u06CC]\s*/u, '');
 }
 
 /**
@@ -63,7 +63,7 @@ export function formatAyahReference(surahName: string, ayahNumbers: number | num
   const numberText = isSingle
     ? String(numbers[0])
     : isRange
-      ? `${numbers[0]} – ${numbers[numbers.length - 1]}`
+      ? `${numbers[0]} - ${numbers[numbers.length - 1]}`
       : numbers.join('، ');
 
   return `سورة ${name}، ${isSingle ? 'الآية' : 'الآيات'} ${numberText}.`;
@@ -125,22 +125,7 @@ function reportFootnoteStatus(message: string, success: boolean): void {
   window.dispatchEvent(new CustomEvent('quran:copy-status', { detail: { message, success } }));
 }
 
-function getFootnoteMessages(language: string) {
-  const isPersian = language.toLowerCase().startsWith('fa');
-  if (isPersian) {
-    return {
-      webUnavailable: 'در نسخهٔ وب پاورقی واقعی ایجاد نمی‌شود؛ متن آیه و نشانی آن کپی شد. برای درج پاورقی از نسخهٔ دسکتاپ استفاده کنید',
-      wordSuccess: 'آیه و پاورقی در Word درج شدند',
-      indesignSuccess: 'آیه و پاورقی در انديزاين درج شدند',
-      wordExistingFootnoteSuccess: 'متن آیه و مرجع آن در هامش موجود Word درج شدند',
-      indesignExistingFootnoteSuccess: 'متن آیه و مرجع آن در هامش موجود InDesign درج شدند',
-      insertFailed: 'درج پاورقی ناموفق بود',
-      fallbackCopied: 'آیه و نشانی آن به‌صورت متن عادی کپی شدند',
-      connectionFailed: 'اتصال به نرم‌افزار برقرار نشد',
-      unknownError: 'خطای ناشناخته در ارتباط با برنامهٔ دسکتاپ',
-    };
-  }
-
+function getFootnoteMessages() {
   return {
     webUnavailable: 'لا يمكن إنشاء هامش حقيقية في إصدار الويب؛ تم نسخ الآية ومرجعها. استخدم إصدار Windows لإدراج الهامش',
     wordSuccess: 'تم إدراج الآية والهامش في Word',
@@ -160,8 +145,7 @@ function getFootnoteMessages(language: string) {
  */
 export async function copyAyahPayload(
   payload: AyahCopyPayload,
-  style: CopyReferenceStyle,
-  language: string = document.documentElement.lang || 'ar'
+  style: CopyReferenceStyle
 ): Promise<CopyActionResult> {
   if (style === 'inline' || style === 'none') {
     return {
@@ -173,7 +157,7 @@ export async function copyAyahPayload(
   const target = style === 'wordFootnote' ? 'word' : 'indesign';
   const fallback = formatCopyFallback(payload, style);
   const desktopBridge = window.quranApp;
-  const messages = getFootnoteMessages(language);
+  const messages = getFootnoteMessages();
 
   if (!desktopBridge?.insertFootnote) {
     const copied = await copyToClipboard(fallback);
@@ -189,8 +173,6 @@ export async function copyAyahPayload(
       target,
       text: payload.text,
       reference: payload.reference,
-      language: 'ar'
-
     });
     if (result.ok) {
       const insertedIntoExistingFootnote = result.code === 'existing-footnote-text';
@@ -246,9 +228,6 @@ export function selectionCopyPayload(
     const text = part.toString().replace(/\s+/g, ' ').trim();
     if (!text) return null;
 
-    const before = document.createRange();
-    before.setStart(full.startContainer, full.startOffset);
-    before.setEnd(part.startContainer, part.startOffset);
     const after = document.createRange();
     after.setStart(part.endContainer, part.endOffset);
     after.setEnd(full.endContainer, full.endOffset);
@@ -256,7 +235,6 @@ export function selectionCopyPayload(
     return {
       text,
       reachesEnd: after.toString().trim() === '',
-      startsAtBeginning: before.toString().trim() === '',
       number: node.dataset.ayah,
     };
   }).filter((part): part is NonNullable<typeof part> => part !== null);
@@ -271,11 +249,13 @@ export function selectionCopyPayload(
     const ayahNumber = Number(selectedPart.number);
     if (Number.isInteger(ayahNumber) && ayahNumber > 0) selectedAyahNumbers.add(ayahNumber);
 
+    // Include the number for every ayah whose end is selected, even a single one.
+    // "Remove the last ayah number" only applies to a multi-ayah range, where the
+    // last number is the redundant one.
     const shouldAppendNumber =
       selectedPart.reachesEnd &&
-      (nodes.length > 1 || selectedPart.startsAtBeginning) &&
       Boolean(selectedPart.number) &&
-      !(omitLastAyahNumber && index === lastSelectedPartIndex);
+      !(omitLastAyahNumber && selectedParts.length > 1 && index === lastSelectedPartIndex);
 
     parts.push(
       selectedPart.text +
