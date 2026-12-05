@@ -18,10 +18,18 @@
 
 اضغط على الرابط وسيبدأ التنزيل فوراً، دون فتح صفحة GitHub أو تسجيل الدخول.
 
-| 🍎 ماك v1.0.0 (عالمي · Apple Silicon + Intel) | 🪟 ويندوز v1.0.4 |
+### 🍎 ماك v1.0.1
+
+| المعالج | مثبّت DMG | أرشيف ZIP |
+|:---:|:---:|:---:|
+| Apple Silicon (arm64) | [📥 تحميل DMG](https://github.com/QasemNik/quran-macos/releases/download/v1.0.1/Quran.Reader.Lite-1.0.1-arm64.dmg) | [📥 تحميل ZIP](https://github.com/QasemNik/quran-macos/releases/download/v1.0.1/Quran.Reader.Lite-1.0.1-arm64.zip) |
+| Intel (x64) | [📥 تحميل DMG](https://github.com/QasemNik/quran-macos/releases/download/v1.0.1/Quran.Reader.Lite-1.0.1-x64.dmg) | [📥 تحميل ZIP](https://github.com/QasemNik/quran-macos/releases/download/v1.0.1/Quran.Reader.Lite-1.0.1-x64.zip) |
+
+### 🪟 ويندوز v1.0.4
+
+| المثبّت | النسخة المحمولة |
 |:---:|:---:|
-| [📥 تحميل DMG](https://github.com/QasemNik/quran-macos/releases/download/v1.0.0/Quran.Reader.Lite-1.0.0-universal.dmg) | [📥 تحميل Setup](https://github.com/mediadesign853-cpu/Quran-Lite/releases/download/v1.0.4/Quran-Reader-Lite-Setup-1.0.4.exe) |
-| [📥 تحميل ZIP](https://github.com/QasemNik/quran-macos/releases/download/v1.0.0/Quran.Reader.Lite-1.0.0-universal.zip) | [📥 تحميل Portable](https://github.com/mediadesign853-cpu/Quran-Lite/releases/download/v1.0.4/Quran-Reader-Lite-Portable-1.0.4.exe) |
+| [📥 تحميل Setup](https://github.com/mediadesign853-cpu/Quran-Lite/releases/download/v1.0.4/Quran-Reader-Lite-Setup-1.0.4.exe) | [📥 تحميل Portable](https://github.com/mediadesign853-cpu/Quran-Lite/releases/download/v1.0.4/Quran-Reader-Lite-Portable-1.0.4.exe) |
 
 ---
 
@@ -44,7 +52,7 @@
 | 🔒 | **الخصوصية** | كل البيانات تبقى على جهازك؛ لا حسابات، ولا رفع للنصوص، ولا خوادم خارجية. |
 | 🚀 | **بدء سريع** | تحميل التهيئة والبيانات الأساسية في أقل من ٣ ثوانٍ على الأجهزة الحديثة. |
 | 🛡️ | **الأمان** | نافذة Electron معزولة (`sandbox`)، وبروتوكولات داخلية مقيّدة، وصلاحيات مقتصرة على نسخ النص. |
-| 🧩 | **توافق ماك يونيفرسال** | حزمة DMG و ZIP تعمل على Apple Silicon و Intel معاً. |
+| 🧩 | **توافق ماك** | حزم DMG و ZIP منفصلة لمعالجات Apple Silicon (arm64) و Intel (x64). |
 | 🔄 | **التحديثات** | إشعار تحديث داخل التطبيق عند توفر نسخة جديدة من إصدار الويب. |
 | ✅ | **سلامة البيانات** | فحص آلي يتحقق من ١١٤ سورة و٦٢٣٦ آية و٦٠٤ صفحة قبل كل بناء. |
 

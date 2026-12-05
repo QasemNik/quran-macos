@@ -6,7 +6,7 @@
 
 **Quran Reader Lite** is a fast, offline-first Quran reader for macOS. It keeps the complete Arabic text of the Quran and deliberately leaves out translation and tafsir collections, so the app stays light, quick to start, and completely independent of a network connection.
 
-> 🍎 This repository contains the **macOS** edition only. It builds a universal app for Apple Silicon and Intel Macs.
+> 🍎 This repository contains the **macOS** edition only. It builds separate versions for Apple Silicon (arm64) and Intel (x64) Macs.
 
 <p align="center">
   🌐 Language: <strong>English</strong> · <a href="README-AR.md">العربية</a>
@@ -18,10 +18,18 @@
 
 Click a link below and the download starts immediately — no GitHub page and no sign-in.
 
-| 🍎 macOS v1.0.0 (universal · Apple Silicon + Intel) | 🪟 Windows v1.0.4 |
+### 🍎 macOS v1.0.1
+
+| Chip | DMG installer | ZIP archive |
+|:---:|:---:|:---:|
+| Apple Silicon (arm64) | [📥 Download DMG](https://github.com/QasemNik/quran-macos/releases/download/v1.0.1/Quran.Reader.Lite-1.0.1-arm64.dmg) | [📥 Download ZIP](https://github.com/QasemNik/quran-macos/releases/download/v1.0.1/Quran.Reader.Lite-1.0.1-arm64.zip) |
+| Intel (x64) | [📥 Download DMG](https://github.com/QasemNik/quran-macos/releases/download/v1.0.1/Quran.Reader.Lite-1.0.1-x64.dmg) | [📥 Download ZIP](https://github.com/QasemNik/quran-macos/releases/download/v1.0.1/Quran.Reader.Lite-1.0.1-x64.zip) |
+
+### 🪟 Windows v1.0.4
+
+| Installer | Portable |
 |:---:|:---:|
-| [📥 Download DMG](https://github.com/QasemNik/quran-macos/releases/download/v1.0.0/Quran.Reader.Lite-1.0.0-universal.dmg) | [📥 Download Setup](https://github.com/mediadesign853-cpu/Quran-Lite/releases/download/v1.0.4/Quran-Reader-Lite-Setup-1.0.4.exe) |
-| [📥 Download ZIP](https://github.com/QasemNik/quran-macos/releases/download/v1.0.0/Quran.Reader.Lite-1.0.0-universal.zip) | [📥 Download Portable](https://github.com/mediadesign853-cpu/Quran-Lite/releases/download/v1.0.4/Quran-Reader-Lite-Portable-1.0.4.exe) |
+| [📥 Download Setup](https://github.com/mediadesign853-cpu/Quran-Lite/releases/download/v1.0.4/Quran-Reader-Lite-Setup-1.0.4.exe) | [📥 Download Portable](https://github.com/mediadesign853-cpu/Quran-Lite/releases/download/v1.0.4/Quran-Reader-Lite-Portable-1.0.4.exe) |
 
 ---
 
@@ -142,7 +150,7 @@ Click any image to open it at full size.
 
 | Tool | Version |
 |---|---|
-| macOS | Any recent version; the build produces a **universal** DMG/ZIP (Apple Silicon + Intel) |
+| macOS | Any recent version; the build produces separate **arm64** (Apple Silicon) and **x64** (Intel) DMG/ZIP files |
 | Node.js | **22.13.0** or newer |
 | npm | **10** or newer |
 | Xcode Command Line Tools | Needed for native Electron/macOS packaging |
@@ -209,8 +217,10 @@ npm run dist:mac
 Outputs appear in `release/`:
 
 ```text
-Quran Reader Lite-1.0.0-universal.dmg
-Quran Reader Lite-1.0.0-universal.zip
+Quran Reader Lite-1.0.1-arm64.dmg
+Quran Reader Lite-1.0.1-arm64.zip
+Quran Reader Lite-1.0.1-x64.dmg
+Quran Reader Lite-1.0.1-x64.zip
 ```
 
 The GitHub Actions workflow `.github/workflows/build-macos.yml` performs the same build on a macOS runner and uploads the DMG and ZIP to the GitHub release automatically.
@@ -255,9 +265,9 @@ Quran data files, page images, and the Mushaf box metadata are treated as immuta
 
 ## ✅ Release
 
-Current release: **[v1.0.0](https://github.com/QasemNik/quran-macos/releases/tag/v1.0.0)**.
+Current release: **[v1.0.1](https://github.com/QasemNik/quran-macos/releases/tag/v1.0.1)**.
 
-The release page is the place to download the universal DMG/ZIP once the macOS build workflow finishes.
+The release page is the place to download the arm64/x64 DMG and ZIP files once the macOS build workflow finishes.
 
 ---
 
