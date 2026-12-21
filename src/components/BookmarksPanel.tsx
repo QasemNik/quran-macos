@@ -1,23 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Bookmark, X, Trash2, BookOpen } from 'lucide-react';
-import type { Language, SurahMeta } from '@/types/quran';
-import { getBookmarks, removeBookmark, useBookmarksVersion, type BookmarkEntry } from '@/lib/bookmarks';
-import { fetchSurah, fetchSurahList } from '@/lib/quranData';
-import { trapFocus } from '@/lib/focusTrap';
+import type { QuranScriptId } from '@/types/quran';
+import { clearBookmarks, getBookmarks, removeBookmark, useBookmarksVersion, type BookmarkEntry } from '@/lib/bookmarks';
+import { useDialogA11y } from '@/lib/dialogA11y';
+import DrawerOverlay from '@/components/DrawerOverlay';
+import { useBookmarkedSurahDisplay } from '@/components/bookmarks/useBookmarkedSurahDisplay';
 
 interface BookmarksPanelProps {
   isOpen: boolean;
   onClose: () => void;
-  language: Language;
   onNavigate: (surahNumber: number, ayahNumber: number) => void;
+  scriptId: QuranScriptId;
 }
 
-interface SurahDisplayData {
-  meta: SurahMeta;
-  ayahs: string[];
-}
-
-export default function BookmarksPanel({ isOpen, onClose, language, onNavigate }
+export default function BookmarksPanel({ isOpen, onClose, onNavigate, scriptId }
   : BookmarksPanelProps) {
   useBookmarksVersion();
 
@@ -30,130 +26,96 @@ export default function BookmarksPanel({ isOpen, onClose, language, onNavigate }
   ]
     .sort((a, b) => a - b)
     .join(','); 
-  const [loadState, setLoadState] = useState<
-    | { key: string; status: 'loaded'; data: Record<number, SurahDisplayData> }
-    | { key: string; status: 'error' }
-    | null
-  >(null);
-  const loading = Boolean(isOpen && surahNumbersKey && loadState?.key !== surahNumbersKey);
-  const loadError = Boolean(surahNumbersKey && loadState?.key === surahNumbersKey && loadState.status === 'error');
-  const displaySurahData = loadState?.key === surahNumbersKey && loadState.status === 'loaded'
-    ? loadState.data
-    : {};
+  // The displayed ayah text follows the selected script, so a script change
+  // reloads the labels even when the bookmark list itself is unchanged.
+  const { loading, loadError, displaySurahData } = useBookmarkedSurahDisplay({
+    isOpen,
+    surahNumbersKey,
+    scriptId,
+  });
   const dialogRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
 
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    (dialog as HTMLElement & { inert: boolean }).inert = !isOpen;
-    if (!isOpen) return;
-
-    const releaseFocus = trapFocus(dialog, closeButtonRef.current);
-    return () => {
-      (dialog as HTMLElement & { inert: boolean }).inert = true;
-      releaseFocus();
-    };
-  }, [isOpen]);
-
-  // Load display labels and ayah text from the canonical Quran files; the bookmark store itself
-  // contains only surah/ayah IDs so it never becomes stale after a text or metadata correction.
-  useEffect(() => {
-    if (!isOpen || !surahNumbersKey) return;
-  
-    let active = true;
-  
-    const numbers = surahNumbersKey.split(',').map(Number);
-  
-  
-    Promise.all([
-      fetchSurahList(),
-      ...numbers.map(async (number) => ({
-        number,
-        data: await fetchSurah(number),
-      })),
-    ])
-      .then((results) => {
-        if (!active) return;
-  
-        const list = results[0] as SurahMeta[];
-  
-        const entries = results.slice(1) as Array<{
-          number: number;
-          data: Awaited<ReturnType<typeof fetchSurah>>;
-        }>;
-  
-        const next: Record<number, SurahDisplayData> = {};
-  
-        for (const entry of entries) {
-          const meta = list[entry.number - 1];
-          const edition = entry.data[0];
-  
-          if (meta && edition) {
-            next[entry.number] = {
-              meta,
-              ayahs: edition.ayahs.map((ayah) => ayah.text),
-            };
-          }
-        }
-  
-        setLoadState({ key: surahNumbersKey, status: 'loaded', data: next });
-      })
-      .catch(() => {
-        if (active) setLoadState({ key: surahNumbersKey, status: 'error' });
-      });
-  
-    return () => {
-      active = false;
-    };
-  }, [isOpen, surahNumbersKey]);
+  useDialogA11y({ containerRef: dialogRef, initialFocusRef: closeButtonRef, isOpen });
   
   const handleRemove = (surahNumber: number, ayahNumber: number) => {
     removeBookmark(surahNumber, ayahNumber);
   };
 
-  const handleNavigate = (surahNumber: number, ayahNumber: number) => {
-    onNavigate(surahNumber, ayahNumber);
+  const closePanel = () => {
+    setConfirmClear(false);
     onClose();
   };
 
-  const t = language === 'fa';
+  const handleNavigate = (surahNumber: number, ayahNumber: number) => {
+    onNavigate(surahNumber, ayahNumber);
+    closePanel();
+  };
 
   return (
     <>
-      {isOpen && (
-        <div
-          className="fixed inset-0 z-40"
-          style={{ background: 'var(--overlay)' }}
-          onClick={onClose}
-          aria-hidden="true"
-        />
-      )}
+      {isOpen && <DrawerOverlay className="fixed z-40" onClose={closePanel} ariaHidden />}
       <section
         ref={dialogRef}
         tabIndex={-1}
         role="dialog"
         aria-modal={isOpen}
-        aria-label={t ? 'آیه‌های نشان‌شده' : 'الآيات المعلّمة'}
+        aria-label="الآيات المعلّمة"
         aria-hidden={!isOpen}
-        className={`fixed top-0 right-0 h-full w-80 bg-(--bg-card) shadow-2xl z-50 flex flex-col transition-transform duration-300 ease-out overflow-hidden ${
+        className={`fixed right-0 w-80 bg-(--bg-card) shadow-2xl z-50 flex flex-col transition-transform duration-300 ease-out overflow-hidden ${
           isOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
+        style={{
+          top: 'var(--header-bottom, 0px)',
+          bottom: 'var(--footer-height, 0px)',
+        }}
       >
         <div className="sticky top-0 bg-(--bg-card) border-b border-(--border) px-4 py-3 flex items-center justify-between z-10">
           <div className="flex items-center gap-2">
             <Bookmark className="w-5 h-5 text-(--accent)" />
             <h2 className="text-sm font-semibold">
-              {t ? 'آیه‌های نشان‌شده' : 'الآيات المعلّمة'}
+              {'الآيات المعلّمة'}
             </h2>
           </div>
-          <button 
-          ref={closeButtonRef} 
-          onClick={onClose} 
-          aria-label={t ? 'بستن پنل نشان‌ها' : 'إغلاق العلامات'} 
-          className="p-1.5 rounded-lg hover:bg-(--border-light) transition-smooth focus-visible:outline-2 focus-visible:outline-(--accent)">
-            <X className="w-5 h-5 text-(--text-secondary)" />
-          </button>
+          <div className="flex items-center gap-1">
+            {bookmarks.length > 0 && !confirmClear && (
+              <button
+                type="button"
+                onClick={() => setConfirmClear(true)}
+                aria-label="حذف كل العلامات"
+                className="px-2 py-1.5 rounded-lg text-xs text-(--text-secondary) hover:text-(--danger) hover:bg-(--danger-hover) transition-smooth focus-visible:outline-2 focus-visible:outline-(--accent)"
+              >
+                {'حذف الكل'}
+              </button>
+            )}
+            {bookmarks.length > 0 && confirmClear && (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => { clearBookmarks(); setConfirmClear(false); }}
+                  className="px-2 py-1.5 rounded-lg text-xs font-medium text-(--danger) hover:bg-(--danger-hover) transition-smooth focus-visible:outline-2 focus-visible:outline-(--accent)"
+                >
+                  {'تأكيد الحذف'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmClear(false)}
+                  className="px-2 py-1.5 rounded-lg text-xs text-(--text-secondary) hover:bg-(--bg-secondary) transition-smooth focus-visible:outline-2 focus-visible:outline-(--accent)"
+                >
+                  {'إلغاء'}
+                </button>
+              </div>
+            )}
+            <button
+              ref={closeButtonRef}
+              onClick={closePanel}
+              aria-label="إغلاق العلامات"
+              className="p-1.5 rounded-lg hover:bg-(--border-light) transition-smooth focus-visible:outline-2 focus-visible:outline-(--accent)"
+            >
+              <X className="w-5 h-5 text-(--text-secondary)" />
+            </button>
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto">
@@ -161,19 +123,19 @@ export default function BookmarksPanel({ isOpen, onClose, language, onNavigate }
             <div className="flex flex-col items-center justify-center h-full px-8 text-center">
               <Bookmark className="w-12 h-12 text-(--border) mb-3" />
               <p className="text-sm text-(--text-secondary)">
-                {t ? 'هنوز آیه‌ای نشان نشده است' : 'لا توجد آيات معلّمة بعد'}
+                {'لا توجد آيات معلّمة بعد'}
               </p>
               <p className="text-xs text-(--text-secondary) mt-1">
-                {t ? 'با انتخاب نشان کنار آیه، آن را ذخیره کنید' : 'اضغط على علامة الآية لحفظها'}
+                {'اضغط على علامة الآية لحفظها'}
               </p>
             </div>
           ) : (
             <div className="p-2">
-              {loading && <p className="px-3 py-2 text-xs text-(--text-secondary)" role="status">{t ? 'در حال بارگذاری آیه‌ها…' : 'جارٍ تحميل الآيات…'}</p>}
-              {loadError && <p className="px-3 py-2 text-xs text-amber-700" role="alert">{t ? 'بارگذاری متن برخی آیه‌ها ناموفق بود؛ می‌توانید با شماره به آن‌ها بروید.' : 'تعذّر تحميل بعض الآيات؛ يمكنك الانتقال إليها بأرقامها.'}</p>}
+              {loading && <p className="px-3 py-2 text-xs text-(--text-secondary)" role="status">{'جارٍ تحميل الآيات…'}</p>}
+              {loadError && <p className="px-3 py-2 text-xs text-(--danger)" role="alert">{'تعذّر تحميل بعض الآيات؛ يمكنك الانتقال إليها بأرقامها.'}</p>}
               {bookmarks.map((bm: BookmarkEntry) => {
                 const detail = displaySurahData[bm.surahNumber];
-                const name = detail?.meta.name ?? (t ? `سورهٔ ${bm.surahNumber}` : `سورة ${bm.surahNumber}`);
+                const name = detail?.meta.name ?? `سورة ${bm.surahNumber}`;
                 const englishName = detail?.meta.englishName ?? '';
                 const text = detail?.ayahs[bm.ayahNumber - 1] ?? '';
                 return (
@@ -188,10 +150,10 @@ export default function BookmarksPanel({ isOpen, onClose, language, onNavigate }
                       type="button"
                       onClick={() => handleNavigate(bm.surahNumber, bm.ayahNumber)}
                       className="flex-1 min-w-0 text-start  focus-visible:outline-2 focus-visible:outline-(--accent) rounded"
-                      aria-label={t ? `رفتن به ${name}، آیهٔ ${bm.ayahNumber}` : `الانتقال إلى ${name}، الآية ${bm.ayahNumber}`}
+                      aria-label={`الانتقال إلى ${name}، الآية ${bm.ayahNumber}`}
                     >
                       <div className="flex items-center justify-between mb-1 gap-2">
-                        <span className="text-xs font-medium text-(--accent)">
+                        <span className="text-xs font-medium text-(--accent-text)">
                           {name} · {bm.surahNumber}:{bm.ayahNumber}
                         </span>
                         <span className="text-xs text-(--text-secondary)">
@@ -205,10 +167,10 @@ export default function BookmarksPanel({ isOpen, onClose, language, onNavigate }
                     <button
                       type="button"
                       onClick={() => handleRemove(bm.surahNumber, bm.ayahNumber)}
-                      className="shrink-0 p-1.5 rounded-lg hover:bg-red-500/10 transition-smooth opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus-visible:opacity-100  focus-visible:outline-2 focus-visible:outline-(--accent)"
-                      aria-label={t ? `حذف نشان آیهٔ ${bm.ayahNumber}` : `حذف علامة الآية ${bm.ayahNumber}`}
+                      className="shrink-0 p-1.5 rounded-lg hover:bg-(--danger-hover) transition-smooth opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus-visible:opacity-100  focus-visible:outline-2 focus-visible:outline-(--accent)"
+                      aria-label={`حذف علامة الآية ${bm.ayahNumber}`}
                     >
-                      <Trash2 className="w-4 h-4 text-red-500" />
+                      <Trash2 className="w-4 h-4 text-(--danger)" />
                     </button>
                   </div>
                 );

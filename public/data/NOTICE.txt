@@ -1,8 +1,20 @@
 QURAN TEXT
-  Tanzil Quran Text (Simple, Version 1.1) - Copyright (C) 2007-2026 Tanzil Project
+  Tanzil Quran Text - Copyright (C) 2007-2026 Tanzil Project
   License: Creative Commons Attribution 3.0 - https://tanzil.net
   Permission is granted to copy and distribute verbatim copies of this text, but CHANGING IT IS NOT ALLOWED.
   Used with its source (Tanzil Project) indicated and a link to tanzil.net.
-  Handling in this app: pause marks / sajda / rub-el-hizb signs are not included, and the Bismillah that the SQL
-  file repeats in front of the first ayah of each surah (2-114 except 9) is shown once, as the heading, with the
-  text of ayah 1:1 of the SQL file (the prefix of surahs 95 and 97 in the file has a stray shadda). Words and letters are not changed.
+
+  Default text (public/data/surah_*.json): Tanzil quran-simple.
+  Pause marks / sajda / rub-el-hizb signs are not included, and the Bismillah that the SQL file repeats in front
+  of the first ayah of each surah (2-114 except 9) is shown once, as the heading, with the text of ayah 1:1 of the
+  SQL file (the prefix of surahs 95 and 97 in that file has a stray shadda). Words and letters are not changed.
+
+  Optional scripts (public/data/scripts/*.json): verbatim Tanzil quran-simple-min, quran-simple-plain,
+  quran-uthmani and quran-uthmani-min. Their own pause marks and annotation signs are preserved. In each, the
+  repeated Bismillah prefix of the first ayah (2-114 except 9) is moved to the heading, using that script's 1:1
+  text; no other word or letter is changed.
+
+FONTS
+  KFGQPC Uthmanic Script HAFS is used for the default text.
+  Amiri (Copyright 2012-2026 Aliftype, SIL Open Font License 1.1) is used for the Tanzil Uthmani bundles:
+  https://github.com/aliftype/amiri

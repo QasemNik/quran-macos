@@ -143,6 +143,15 @@ export function toggleBookmarks(
   notify();
 }
 
+/** Removes every saved bookmark with one storage write and one notification. */
+export function clearBookmarks(): void {
+  const current = load();
+  if (current.length === 0) return;
+  cache = [];
+  persist();
+  notify();
+}
+
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
     if (event.key === BOOKMARKS_KEY || event.key === null) {

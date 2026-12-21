@@ -1,6 +1,6 @@
 // Vite plugin: fill the service worker's application cache name and precache file list.
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 /** List files relative to a directory, always using "/" separators. */
@@ -23,6 +23,10 @@ export default function precachePlugin() {
       outDir = resolve(config.root, config.build.outDir);
     },
     closeBundle() {
+      // The Tanzil SQL files in public/quran/ are build inputs for
+      // tools/build_scripts.py, not application assets. Keep them out of the
+      // shipped app and the offline cache.
+      rmSync(join(outDir, 'quran'), { recursive: true, force: true });
       const skip = new Set(['sw.js', '_headers', 'data/NOTICE.txt']);
       const files = listFiles(outDir).filter((file) => !skip.has(file) && !file.endsWith('.map')).sort();
       const appHash = createHash('sha256');

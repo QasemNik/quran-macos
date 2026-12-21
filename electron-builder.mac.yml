@@ -1,4 +1,4 @@
-# macOS Lite build: npm run dist:mac
+﻿# macOS Lite build: npm run dist:mac
 appId: com.quranreader.lite
 productName: Quran Reader Lite
 copyright: Quran text © Tanzil Project (CC BY 3.0)
@@ -9,6 +9,7 @@ directories:
 
 files:
   - electron/main.cjs
+  - electron/auto-updater-mac.cjs
   - electron/security.cjs
   - electron/protocol-handlers.cjs
   - electron/preload.cjs
@@ -27,6 +28,7 @@ extraResources:
 asar: true
 compression: normal
 electronLanguages: [en-US, ar, fa]
+artifactName: Quran.Reader.Lite-${version}-${arch}.${ext}
 
 mac:
   hardenedRuntime: true
@@ -38,9 +40,9 @@ mac:
   icon: build/icon.icns
   target:
     - target: dmg
-      arch: universal
+      arch:
+        - universal
     - target: zip
-      arch: universal
-  artifactName: "${productName}-${version}-${arch}.${ext}"
+      arch:
+        - universal
   darkModeSupport: true
-

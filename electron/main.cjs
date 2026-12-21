@@ -3,6 +3,7 @@
 const { app, BrowserWindow, Menu, shell, protocol, ipcMain, clipboard, session } = require('electron');
 const { isInternalAppUrl, allowPermissionRequest, allowPermissionCheck } = require('./security.cjs');
 const { createAppProtocolHandler, createPageProtocolHandler } = require('./protocol-handlers.cjs');
+const { registerUpdaterResponder, startAutoUpdates } = require('./auto-updater-mac.cjs');
 const path = require('path');
 const fs = require('fs');
 const { execFile } = require('child_process');
@@ -444,6 +445,10 @@ app.whenReady().then(() => {
   );
   appSession.setDevicePermissionHandler(() => false);
 
+  // The update prompt is rendered by the app; the main process only checks for a
+  // newer macOS release and opens the release asset in the browser on approval.
+  registerUpdaterResponder(isTrustedRenderer);
+
   ipcMain.on('pages:available', (event) => {
     if (!isTrustedRenderer(event)) {
       event.returnValue = false;
@@ -476,6 +481,7 @@ app.whenReady().then(() => {
   protocol.handle('qpage', createPageProtocolHandler({ pagesDir: PAGES_DIR }));
 
   createWindow();
+  startAutoUpdates(() => win);
 });
 
 app.on('window-all-closed', () => {

@@ -1,12 +1,12 @@
 {
   "name": "quran-reader",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "description": "Quran Lite",
   "repository": {
     "type": "git",
-    "url": "https://github.com/mediadesign853-cpu/quran-lite-macos.git"
+    "url": "https://github.com/QasemNik/quran-macos.git"
   },
   "main": "electron/main.cjs",
   "author": "Quran Reader",
@@ -24,7 +24,10 @@
     "electron:dev": "npm run build && npm run prepare:electron && electron .",
     "verify:data": "node scripts/verify-data.mjs",
     "test:electron-security": "node --test scripts/test-electron-security.cjs",
-    "check": "npm run verify:data && npm run test:electron-security && npm run typecheck && npm run lint && npm run build",
+    "test:quran-text": "python -m unittest discover -s tools -p \"test_quran_text.py\"",
+    "test:quran-reference": "python -m unittest discover -s tools -p \"test_quran_reference.py\"",
+    "test:advanced-search": "node --test scripts/test-advanced-search.cjs",
+    "check": "npm run verify:data && npm run test:quran-text && npm run test:quran-reference && npm run test:electron-security && npm run test:advanced-search && npm run typecheck && npm run lint && npm run build",
     "dist:mac": "node scripts/build-mac.mjs"
   },
   "dependencies": {
@@ -54,6 +57,7 @@
     "vite": "^8.3.8"
   },
   "overrides": {
+    "tar": "8.1.0",
     "app-builder-lib": {
       "minimatch": "11.0.9",
       "@electron/universal": "3.0.6"

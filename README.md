@@ -18,10 +18,10 @@
 
 Click a link below and the download starts immediately — no GitHub page and no sign-in.
 
-| 🍎 macOS v1.0.0 (universal · Apple Silicon + Intel) | 🪟 Windows v1.0.4 |
+| 🍎 macOS v2.0.0 (universal · Apple Silicon + Intel) | 🪟 Windows |
 |:---:|:---:|
-| [📥 Download DMG](https://github.com/mediadesign853-cpu/quran-lite-macos/releases/download/v1.0.0/Quran.Reader.Lite-1.0.0-universal.dmg) | [📥 Download Setup](https://github.com/mediadesign853-cpu/Quran-Lite/releases/download/v1.0.4/Quran-Reader-Lite-Setup-1.0.4.exe) |
-| [📥 Download ZIP](https://github.com/mediadesign853-cpu/quran-lite-macos/releases/download/v1.0.0/Quran.Reader.Lite-1.0.0-universal.zip) | [📥 Download Portable](https://github.com/mediadesign853-cpu/Quran-Lite/releases/download/v1.0.4/Quran-Reader-Lite-Portable-1.0.4.exe) |
+| [📥 Download DMG](https://github.com/QasemNik/quran-macos/releases/download/v2.0.0/Quran.Reader.Lite-2.0.0-universal.dmg) | [📥 Windows releases](https://github.com/QasemNik/quran-lite/releases/latest) |
+| [📥 Download ZIP](https://github.com/QasemNik/quran-macos/releases/download/v2.0.0/Quran.Reader.Lite-2.0.0-universal.zip) |  |
 
 ---
 
@@ -62,17 +62,20 @@ Click any image to open it at full size.
 ### 📖 Reading the Quran
 - Complete Arabic text: **114 surahs / 6,236 ayahs**, with the Uthmani script preserved exactly as in the source data.
 - Surah browser with verse counts and revelation type (Makki / Madani).
-- Light and dark themes, adjustable Arabic font size, and Persian or Arabic interface language.
+- Arabic interface with nine themes: light, dark, system, pine night, lapis night, spiritual green (light and dark), royal blue–gold, and midnight gold.
+- Adjustable Arabic font size, five Quran script variants (Simple / Simple-min / Simple-plain / Uthmani / Uthmani-min), and four display fonts.
 - Remembers the last reading position and resumes automatically.
 
 ### 🔎 Search
 - Instant search across surah names **and** ayah text using a prebuilt search index.
+- **Advanced search**: phrase, all words or any word; match whole words or letters; scope to all surahs, the current surah (with an optional ayah range), a surah range, or a combined juz range.
 - Results jump directly to the matching ayah, with keyboard navigation through the result list.
+- Go to a specific ayah with `Alt + G`; search history can be reopened, pruned, or cleared.
 - `Ctrl/Cmd + F` focuses the search box from anywhere in the app.
 
 ### 🔖 Bookmarks and history
 - Bookmark a single ayah or a multi-ayah selection; toggle a bookmark with the `B` key.
-- Bookmarks panel lists everything you saved and closes with `Esc`.
+- Bookmarks panel lists everything you saved, can remove all bookmarks at once, and closes with `Esc`.
 - Reading history and "last read" are stored locally.
 
 ### 📋 Copying ayahs
@@ -104,6 +107,7 @@ Click any image to open it at full size.
 | `Esc` | Close an open panel or clear the selection |
 | `Ctrl/Cmd + F` | Focus search |
 | `Alt + S` | Toggle the surah list |
+| `Alt + G` | Go to a specific ayah |
 | `Alt + B` | Toggle bookmarks |
 | `Ctrl/Cmd + ,` | Toggle settings |
 | `Alt + T` | Toggle light / dark theme |
@@ -255,7 +259,7 @@ Quran data files, page images, and the Mushaf box metadata are treated as immuta
 
 ## ✅ Release
 
-Current release: **[v1.0.0](https://github.com/mediadesign853-cpu/quran-lite-macos/releases/tag/v1.0.0)**.
+Current release: **[v2.0.0](https://github.com/QasemNik/quran-macos/releases/tag/v2.0.0)**.
 
 The release page is the place to download the universal DMG/ZIP once the macOS build workflow finishes.
 

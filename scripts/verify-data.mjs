@@ -15,6 +15,7 @@ assert.equal(existsSync(join(dataDir, 'res')), false, 'Lite edition must not inc
 
 let ayahTotal = 0;
 let previousPage = 0;
+let canonicalBismillah = '';
 for (let surahIndex = 0; surahIndex < surahs.length; surahIndex += 1) {
   const meta = surahs[surahIndex];
   assert.equal(Number.isInteger(meta.number), true, `Invalid surah number: ${meta.number}`);
@@ -30,6 +31,16 @@ for (let surahIndex = 0; surahIndex < surahs.length; surahIndex += 1) {
   assert.equal(edition.ayahs.length, meta.numberOfAyahs, `Ayah array length mismatch in ${file}`);
   assert.equal(searchIndex[meta.number - 1].length, meta.numberOfAyahs, `Search index length mismatch in surah ${meta.number}`);
 
+  if (meta.number === 1) {
+    canonicalBismillah = edition.ayahs[0].text;
+  } else if (meta.number === 9) {
+    assert.equal('bismillah' in edition, false, 'Surah 9 must not have a Bismillah heading');
+  } else {
+    assert.equal(edition.bismillah, canonicalBismillah, `Bismillah heading mismatch in surah ${meta.number}`);
+    const firstWords = edition.ayahs[0].text.split(' ').slice(0, 4).join(' ');
+    assert.notEqual(firstWords, canonicalBismillah, `Bismillah prefix not stripped in surah ${meta.number}`);
+  }
+
   for (let index = 0; index < edition.ayahs.length; index += 1) {
     const ayah = edition.ayahs[index];
     assert.equal(ayah.numberInSurah, index + 1, `Ayah numbering error in surah ${meta.number}`);
@@ -42,6 +53,51 @@ for (let surahIndex = 0; surahIndex < surahs.length; surahIndex += 1) {
   ayahTotal += meta.numberOfAyahs;
 }
 assert.equal(ayahTotal, 6236, 'Expected 6,236 ayahs in total');
+
+// Optional alternate scripts (رسم النص) live in public/data/scripts/. When the
+// directory is present, every bundle must cover the same 6,236 ayahs as the
+// default text and store the Bismillah once instead of inside the first ayah.
+const scriptsDir = join(dataDir, 'scripts');
+if (existsSync(scriptsDir)) {
+  const expectedScripts = new Map([
+    ['simple-min', 'quran-simple-min.sql'],
+    ['simple-plain', 'quran-simple-plain.sql'],
+    ['uthmani', 'quran-uthmani.sql'],
+    ['uthmani-min', 'quran-uthmani-min.sql'],
+  ]);
+  const files = readdirSync(scriptsDir).filter((name) => name.endsWith('.json')).sort();
+  assert.deepEqual(
+    files,
+    [...expectedScripts.keys()].map((id) => `${id}.json`).sort(),
+    'Unexpected script bundle set in public/data/scripts',
+  );
+  for (const file of files) {
+    const id = file.slice(0, -'.json'.length);
+    const script = JSON.parse(readFileSync(join(scriptsDir, file), 'utf8'));
+    assert.equal(script.id, id, `Script id mismatch in ${file}`);
+    assert.equal(script.source, expectedScripts.get(id), `Unexpected source in ${file}`);
+    assert.equal(typeof script.bismillah, 'string', `Missing Bismillah in ${file}`);
+    assert.ok(script.bismillah.trim().length > 0, `Empty Bismillah in ${file}`);
+    assert.equal(Array.isArray(script.surahs) && script.surahs.length, 114, `${file} must contain 114 surahs`);
+    let scriptTotal = 0;
+    for (let index = 0; index < surahs.length; index += 1) {
+      const meta = surahs[index];
+      const texts = script.surahs[index];
+      assert.equal(texts.length, meta.numberOfAyahs, `Ayah count mismatch in ${file}, surah ${meta.number}`);
+      assert.ok(
+        texts.every((text) => typeof text === 'string' && text.trim().length > 0),
+        `Empty ayah text in ${file}, surah ${meta.number}`,
+      );
+      if (meta.number !== 1 && meta.number !== 9) {
+        const firstWords = texts[0].split(' ').slice(0, 4).join(' ');
+        assert.notEqual(firstWords, script.bismillah, `Bismillah prefix not stripped in ${file}, surah ${meta.number}`);
+      }
+      scriptTotal += texts.length;
+    }
+    assert.equal(scriptTotal, 6236, `${file} must contain 6,236 ayahs`);
+  }
+  console.log(`Script bundles verified: ${files.length} (${files.join(', ')}).`);
+}
 
 // Mushaf images are optional for the web app; Electron enables the page viewer only
 // when the full set of 604 pages and the ayah-coordinate file are present.

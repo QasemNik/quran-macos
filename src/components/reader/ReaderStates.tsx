@@ -1,5 +1,4 @@
 ﻿import { BookOpen } from 'lucide-react';
-import type { Language } from '@/types/quran';
 
 export function ReaderLoadingState() {
   return (
@@ -24,43 +23,26 @@ export function ReaderLoadingState() {
 
 export function ReaderErrorState({
   error,
-  language,
   onRetry,
 }: {
   error: string;
-  language: Language;
   onRetry: () => void;
 }) {
   const message = error === 'load-surah-failed'
-    ? language === 'fa'
-      ? 'بارگذاری اطلاعات این سوره ناموفق بود.'
-      : 'تعذّر تحميل بيانات هذه السورة.'
+    ? 'تعذّر تحميل بيانات هذه السورة.'
     : error;
 
   return (
     <div className="flex flex-1 items-center justify-center p-8">
       <div className="text-center">
-        <p className="mb-3 text-red-600" role="alert">{message}</p>
+        <p className="mb-3 text-(--danger)" role="alert">{message}</p>
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex items-center gap-2 rounded-lg bg-(--accent) px-4 py-2 text-sm text-white"
+          className="inline-flex items-center gap-2 rounded-lg bg-(--accent) px-4 py-2 text-sm text-(--accent-contrast)"
         >
-          {language === 'fa' ? 'تلاش دوباره' : 'إعادة المحاولة'}
+          {'إعادة المحاولة'}
         </button>
-      </div>
-    </div>
-  );
-}
-
-export function ReaderEmptyState({ language }: { language: Language }) {
-  return (
-    <div className="flex flex-1 items-center justify-center p-8">
-      <div className="text-center">
-        <BookOpen className="mx-auto mb-3 h-12 w-12 text-(--border)" />
-        <p className="text-sm text-(--text-secondary)">
-          {language === 'fa' ? 'یک سوره را انتخاب کنید' : 'اختر سورة'}
-        </p>
       </div>
     </div>
   );
